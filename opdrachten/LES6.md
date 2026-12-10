@@ -1,423 +1,146 @@
-# Les 6: Kubernetes Orchestration
+# Les 6: Kubernetes – Declaratieve containerorkestratie
 
-## Doelstellingen
+Kubernetes is optioneel voor de eindopdracht. In deze les leer je workloads declaratief te beheren in een bestaand Kubernetes-cluster. Je hoeft geen lokaal cluster of cloudinfrastructuur in te richten.
 
-In deze les leer je:
-- Kubernetes basisbegrippen
-- Container orchestration
-- Deployment op Kubernetes
-- Scaling en self-healing
-- Service discovery
+## Praktijk A – Deploy your application (50 minuten)
 
-## Wat is Kubernetes?
+In deze opdracht deploy je zelfstandig een applicatie met Kubernetes-manifests. Je onderzoekt hoe Kubernetes de applicatie beheert en bereikbaar maakt.
 
-Kubernetes is een open-source container orchestration platform die automatiseert:
-- **Deployment**: Plaats containers waar ze nodig zijn
-- **Scaling**: Voeg replicas toe op basis van demand
-- **Self-healing**: Herstart gefaalde containers
-- **Updates**: Rolling updates zonder downtime
-- **Networking**: Service discovery en load balancing
+### Voorbereiding
 
-### Kubernetes Architecture
+Open de [Killercoda Kubernetes Playground](https://killercoda.com/playgrounds/scenario/kubernetes) en start een nieuwe sessie. Je beschikt over een werkend cluster waarin `kubectl` al is geconfigureerd. Je hoeft niets te installeren.
 
-```
-┌─────────────────────────────────────────────┐
-│          Kubernetes Cluster                 │
-├─────────────────────────────────────────────┤
-│                                             │
-│  ┌──────────────────────────────────────┐  │
-│  │       Control Plane (Master)         │  │
-│  ├──────────────────────────────────────┤  │
-│  │ - API Server                         │  │
-│  │ - Scheduler                          │  │
-│  │ - Controller Manager                 │  │
-│  │ - etcd (database)                    │  │
-│  └──────────────────────────────────────┘  │
-│                                             │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐  │
-│  │  Worker  │  │  Worker  │  │  Worker  │  │
-│  │  Node 1  │  │  Node 2  │  │  Node 3  │  │
-│  └──────────┘  └──────────┘  └──────────┘  │
-│                                             │
-└─────────────────────────────────────────────┘
-```
+> **Let op:** een gratis sessie duurt maximaal 60 minuten. Bewaar je YAML-bestanden tussentijds buiten Killercoda, bijvoorbeeld in een lokale teksteditor of je eigen GitHub-repository. Gebruik geen vertrouwelijke gegevens of echte secrets in de playground.
 
-## Key Kubernetes Objects
+### Challenge 1 – Explore the cluster
 
-### Pod
-De kleinste deployable eenheid. Bevat een of meer containers.
+Onderzoek met behulp van `kubectl` de huidige toestand van het Kubernetes-cluster.
 
-```yaml
-apiVersion: v1
-kind: Pod
-metadata:
-  name: dotnovi-pod
-spec:
-  containers:
-    - name: app
-      image: dotnovi:latest
-      ports:
-        - containerPort: 3000
-```
+Beantwoord de volgende vragen:
 
-### Deployment
-Beheert replicas en updates van Pods.
+- Uit hoeveel nodes bestaat het cluster?
+- Welke rollen hebben deze nodes en zijn ze beschikbaar (Ready)?
+- Welke Pods draaien er al voordat je zelf een applicatie hebt gedeployed?
+- Op welke nodes draaien deze Pods?
 
-```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: dotnovi
-spec:
-  replicas: 3
-  template:
-    spec:
-      containers:
-        - name: app
-          image: dotnovi:latest
-```
+Gebruik waar nodig de commando's uit de docentdemonstratie en de hints onderaan deze opdracht.
 
-### Service
-Exposeert Pods via network.
+### Challenge 2 – Deploy your application
 
-```yaml
-apiVersion: v1
-kind: Service
-metadata:
-  name: dotnovi
-spec:
-  type: LoadBalancer
-  selector:
-    app: dotnovi
-  ports:
-    - port: 80
-      targetPort: 3000
-```
+Je gaat een kleine webapplicatie deployen die informatie retourneert over de instantie waarop deze draait. Gebruik het publieke image [traefik/whoami](https://github.com/traefik/whoami). Je hoeft zelf geen applicatie of Dockerfile te maken.
 
-### ConfigMap & Secret
-Beheer configuratie en sensitive data.
+Maak zelfstandig een bestand `deployment.yaml` aan. Je Deployment moet voldoen aan de volgende eisen:
 
-```yaml
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: app-config
-data:
-  LOG_LEVEL: info
+- Naam: `whoami`.
+- Container-image: `traefik/whoami:v1.11`.
+- Twee replicas.
+- Containerpoort: `80`.
+- Consistente labels en selectors.
 
----
-apiVersion: v1
-kind: Secret
-metadata:
-  name: app-secrets
-type: Opaque
-data:
-  DATABASE_URL: ...  # base64 encoded
-```
+Pas het manifest toe op het cluster en controleer of Kubernetes de gewenste toestand heeft gerealiseerd. Werk in de standaardnamespace (`default`) voor deze opdracht.
 
-## Kubernetes Commands
+**Controlepunten:**
+
+- [ ] Er bestaat een Deployment met twee beschikbare replicas.
+- [ ] Er is een bijbehorende ReplicaSet aangemaakt.
+- [ ] Beide applicatie-Pods draaien en zijn Ready.
+- [ ] Je kunt uitleggen hoe de drie resourcetypen met elkaar samenhangen.
+
+**Documentatie:** [Kubernetes Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/)
+
+### Challenge 3 – Expose your application
+
+Je applicatie draait inmiddels, maar andere applicaties moeten deze ook kunnen bereiken zonder afhankelijk te zijn van individuele Pod-IP-adressen.
+
+Maak zelfstandig een bestand `service.yaml` aan. Je Service moet voldoen aan de volgende eisen:
+
+- Naam: `whoami`.
+- Type: `ClusterIP`.
+- Servicepoort: `8080`.
+- Targetpoort: `80`.
+- De Service selecteert de Pods van jouw Deployment.
+
+Pas het manifest toe en onderzoek of de Service correct aan de Pods is gekoppeld.
+
+**Controlepunten:**
+
+- [ ] De Service heeft een ClusterIP-adres.
+- [ ] De Service heeft twee beschikbare applicatie-Pods als endpoints.
+- [ ] Je kunt het verschil tussen `port` en `targetPort` uitleggen.
+
+**Documentatie:** [Kubernetes Services](https://kubernetes.io/docs/concepts/services-networking/service/)
+
+### Challenge 4 – Verify your deployment
+
+Controleer of je applicatie daadwerkelijk bereikbaar is via de Service. De verwachte architectuur ziet er als volgt uit:
+
+![Verwachte architectuur: een tijdelijke client-Pod benadert via de ClusterIP-Service op poort 8080 twee whoami-Pods op poort 80.](images/les6-praktijk-a.svg)
+
+Start een tijdelijke client-Pod in dezelfde namespace:
 
 ```bash
-# Cluster info
-kubectl version                          # K8s version
-kubectl cluster-info                     # Cluster details
-kubectl get nodes                        # List nodes
-kubectl describe node node-name          # Node details
-
-# Deployments
-kubectl create deployment dotnovi --image=dotnovi:latest
-kubectl get deployments                  # List deployments
-kubectl describe deployment dotnovi      # Deployment details
-kubectl logs deployment/dotnovi          # View logs
-kubectl exec deployment/dotnovi -- cmd   # Run command
-
-# Pods
-kubectl get pods                         # List pods
-kubectl get pods -o wide                 # Detailed list
-kubectl describe pod pod-name            # Pod details
-kubectl logs pod-name                    # View logs
-kubectl port-forward pod-name 3000:3000 # Forward port
-
-# Services
-kubectl get svc                          # List services
-kubectl expose deployment dotnovi --type=LoadBalancer --port=80 --target-port=3000
-
-# Apply manifests
-kubectl apply -f deployment.yaml         # Create/update
-kubectl delete -f deployment.yaml        # Delete
-kubectl rollout status deployment/dotnovi
-
-# Scaling
-kubectl scale deployment dotnovi --replicas=5
-kubectl autoscale deployment dotnovi --min=3 --max=10
-
-# Updates
-kubectl set image deployment/dotnovi app=dotnovi:v2 --record
-kubectl rollout history deployment/dotnovi
-kubectl rollout undo deployment/dotnovi
+kubectl run test-client --image=busybox:1.36 \
+  --restart=Never --rm -it -- sh
 ```
 
-## Handen-on: Deploy op Minikube
-
-### Stap 1: Installeer Minikube
+Voer vanuit deze Pod een HTTP-verzoek uit:
 
 ```bash
-# macOS
-brew install minikube
-
-# Linux
-curl -LO https://github.com/kubernetes/minikube/releases/download/latest/minikube-linux-amd64
-sudo install minikube-linux-amd64 /usr/local/bin/minikube
-
-# Windows
-choco install minikube
+wget -qO- http://whoami:8080
 ```
 
-### Stap 2: Start Minikube Cluster
+Herhaal het verzoek meerdere keren en onderzoek de ontvangen responses.
 
-```bash
-# Start
-minikube start --cpus=4 --memory=4096
+Beantwoord de volgende vragen:
 
-# Verify
-minikube status
-kubectl cluster-info
-kubectl get nodes
-```
+- Welke applicatie-instantie heeft je verzoek afgehandeld?
+- Krijg je bij ieder verzoek dezelfde hostname terug? Waarom is afwisselen niet gegarandeerd bij een klein aantal verzoeken?
+- Waarom hoef je het IP-adres van de applicatie-Pods niet te weten?
+- Wat verwacht je dat er met de bereikbaarheid gebeurt wanneer een van deze Pods wordt vervangen?
 
-### Stap 3: Build & Load Image
+Verlaat de tijdelijke client-Pod met `exit`.
 
-```bash
-# Use Minikube's Docker daemon
-eval $(minikube docker-env)
+**Controlepunt:**
 
-# Build image
-docker build -t dotnovi:latest .
+- [ ] De applicatie retourneert een HTTP-response via de Service op poort 8080.
 
-# Image is ready in Minikube!
-```
+### Afronding
 
-### Stap 4: Deploy Application
+Bewaar `deployment.yaml` en `service.yaml` buiten Killercoda. Je hebt deze bestanden nodig tijdens Praktijk B, waarin je met een nieuw cluster gaat experimenteren met wijzigingen, uitval en configuratiefouten.
 
-```bash
-# Create namespace
-kubectl create namespace dotnovi
+### Command hints
 
-# Deploy (or use manifest)
-kubectl apply -f k8s/service.yaml -n dotnovi
-kubectl apply -f k8s/deployment.yaml -n dotnovi
+Gebruik deze commando's als naslagwerk, niet als verplichte uitvoeringsvolgorde. Vervang placeholders zoals `<name>` door de daadwerkelijke naam van een resource.
 
-# Verify
-kubectl get pods -n dotnovi
-kubectl get svc -n dotnovi
-```
+| Commando | Functie |
+|---|---|
+| `kubectl get nodes` | Bekijk de nodes. |
+| `kubectl get deployments` | Bekijk de Deployments. |
+| `kubectl get replicasets` | Bekijk de ReplicaSets. |
+| `kubectl get pods` | Bekijk de Pods en hun status. |
+| `kubectl apply -f <file>` | Pas een declaratief manifest toe. |
+| `kubectl delete pod <name>` | Verwijder een specifieke Pod. |
+| `kubectl describe pod <name>` | Bekijk configuratie, status en events. |
+| `kubectl logs <name>` | Bekijk de containerlogs van een Pod. |
+| `kubectl get services` | Bekijk de Services. |
+| `kubectl get pods --show-labels` | Bekijk Pods inclusief labels. |
+| `kubectl describe service <name>` | Onderzoek de Service-configuratie. |
+| `kubectl get endpointslices` | Bekijk de achterliggende netwerkendpoints. |
+| `kubectl explain deployment.spec` | Raadpleeg de beschikbare manifestvelden. |
 
-### Stap 5: Access Application
+| Parameter | Functie |
+|---|---|
+| `-f` | Specificeer een manifestbestand. |
+| `-A` | Toon resources uit alle namespaces (bij ondersteunde resources). |
+| `-w` | Volg wijzigingen live (watch). |
+| `-o wide` | Toon aanvullende informatie. |
 
-```bash
-# Get service IP
-minikube service dotnovi -n dotnovi
+Meer hulp: [kubectl Quick Reference](https://kubernetes.io/docs/reference/kubectl/quick-reference/) en [Kubernetes-documentatie](https://kubernetes.io/docs/).
 
-# Or port-forward
-kubectl port-forward svc/dotnovi 3000:80 -n dotnovi
+## Praktijk B – Reliability & troubleshooting
 
-# Test
-curl http://localhost:3000
-curl http://localhost:3000/health
-```
+De vernieuwde opdracht voor dit onderdeel volgt afzonderlijk.
 
-### Stap 6: View Logs & Debug
+## Vrijwillige verdieping
 
-```bash
-# View logs
-kubectl logs -f deployment/dotnovi -n dotnovi
-
-# Describe resources
-kubectl describe pod pod-name -n dotnovi
-
-# Exec into pod
-kubectl exec -it pod-name -n dotnovi -- sh
-
-# Port-forward for testing
-kubectl port-forward svc/dotnovi 3000:80 -n dotnovi
-```
-
-## Opdrachten
-
-### Opdracht 1: Basic Deployment
-
-```bash
-# 1. Start Minikube
-minikube start
-
-# 2. Build image
-eval $(minikube docker-env)
-docker build -t dotnovi:latest .
-
-# 3. Create simple deployment
-kubectl create deployment dotnovi --image=dotnovi:latest
-kubectl expose deployment dotnovi --type=LoadBalancer --port=3000
-
-# 4. Verify
-kubectl get pods
-kubectl get svc
-
-# 5. Test
-minikube service dotnovi
-curl http://service-ip:3000
-```
-
-### Opdracht 2: Apply Manifests
-
-```bash
-# 1. Create namespace
-kubectl create namespace dotnovi
-
-# 2. Apply manifests
-kubectl apply -f k8s/service.yaml
-kubectl apply -f k8s/deployment.yaml
-
-# 3. Verify
-kubectl get all -n dotnovi
-kubectl get pods -n dotnovi -o wide
-
-# 4. Check logs
-kubectl logs deployment/dotnovi -n dotnovi
-```
-
-### Opdracht 3: Scaling
-
-```bash
-# 1. Current replicas
-kubectl get deployment dotnovi -n dotnovi
-
-# 2. Manual scale
-kubectl scale deployment dotnovi --replicas=5 -n dotnovi
-
-# 3. Verify all pods running
-kubectl get pods -n dotnovi
-
-# 4. Scale back down
-kubectl scale deployment dotnovi --replicas=3 -n dotnovi
-
-# 5. Watch scaling
-kubectl get pods -n dotnovi -w
-```
-
-### Opdracht 4: Rolling Update
-
-```bash
-# 1. Simulate new version
-docker build -t dotnovi:v2 .
-
-# 2. Update deployment
-kubectl set image deployment/dotnovi app=dotnovi:v2 --record -n dotnovi
-
-# 3. Watch rollout
-kubectl rollout status deployment/dotnovi -n dotnovi
-
-# 4. View history
-kubectl rollout history deployment/dotnovi -n dotnovi
-
-# 5. Rollback if needed
-kubectl rollout undo deployment/dotnovi -n dotnovi
-```
-
-### Opdracht 5: Debugging
-
-```bash
-# 1. Get pod details
-kubectl describe pod pod-name -n dotnovi
-
-# 2. View logs
-kubectl logs pod-name -n dotnovi
-
-# 3. Previous logs (if crashed)
-kubectl logs pod-name --previous -n dotnovi
-
-# 4. Exec into pod
-kubectl exec -it pod-name -n dotnovi -- sh
-
-# 5. Port-forward for testing
-kubectl port-forward pod-name 3000:3000 -n dotnovi
-```
-
-## Manifest Files Explained
-
-### deployment.yaml
-
-- **Replicas**: Aantal pod kopieën
-- **Strategy**: RollingUpdate voor zero-downtime
-- **Probes**: Health checks (liveness, readiness, startup)
-- **Resources**: CPU/memory requests & limits
-- **Affinity**: Pod scheduling preferences
-- **HPA**: Horizontal Pod Autoscaler
-
-### service.yaml
-
-- **ConfigMap**: Niet-gevoelige configuratie
-- **Secret**: Gevoelige data (geëncrypt)
-- **Service**: Network access (ClusterIP, LoadBalancer)
-- **Ingress**: HTTP routing
-- **NetworkPolicy**: Firewall rules
-- **PodDisruptionBudget**: Beschikbaarheid garantie
-
-## Best Practices
-
-### 1. Resource Management
-```yaml
-resources:
-  requests:
-    memory: "128Mi"
-    cpu: "100m"
-  limits:
-    memory: "512Mi"
-    cpu: "500m"
-```
-
-### 2. Health Checks
-```yaml
-livenessProbe:
-  httpGet:
-    path: /health
-    port: 3000
-  initialDelaySeconds: 30
-  periodSeconds: 10
-
-readinessProbe:
-  httpGet:
-    path: /health
-    port: 3000
-  initialDelaySeconds: 10
-  periodSeconds: 5
-```
-
-### 3. Security
-```yaml
-securityContext:
-  runAsNonRoot: true
-  runAsUser: 1001
-  allowPrivilegeEscalation: false
-```
-
-### 4. High Availability
-```yaml
-replicas: 3  # Multiple instances
-affinity:
-  podAntiAffinity:  # Spread across nodes
-    preferredDuringSchedulingIgnoredDuringExecution: ...
-```
-
-## Volgende Les
-
-In Les 7 gaan we:
-- Infrastructure as Code met Terraform
-- HCL syntax en Terraform workflow
-- IaC toepassen op minikube
-
-## Resources
-
-- [Kubernetes Documentation](https://kubernetes.io/docs/)
-- [kubectl Cheatsheet](https://kubernetes.io/docs/reference/kubectl/cheatsheet/)
-- [YAML Reference](https://kubernetes.io/docs/reference/generated-kubernetes-api/v1.24/)
-- [Minikube Documentation](https://minikube.sigs.k8s.io/)
+Wil je Kubernetes gebruiken voor je eindopdracht in Azure? Bekijk de officiële [AKS Quickstart via Azure CLI](https://learn.microsoft.com/en-us/azure/aks/learn/quick-kubernetes-deploy-cli). Houd rekening met cloudkosten en verwijder ongebruikte resources. Kubernetes is niet verplicht voor de eindopdracht.

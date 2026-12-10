@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="610" viewBox="0 0 720 610" font-family="Arial,sans-serif" fill="#17283c">
+<rect x="10" y="10" width="700" height="590" rx="18" fill="#f8fafc" stroke="#64748b" stroke-width="2" stroke-dasharray="8 5"/>
+<text x="30" y="39" font-size="18" font-weight="bold">Kubernetes-cluster</text>
+<rect x="210" y="58" width="300" height="70" rx="12" fill="#e2e8f0" stroke="#64748b" stroke-width="2"/>
+<text x="360" y="85" text-anchor="middle" font-size="20" font-weight="bold">Client-Pod</text><text x="360" y="110" text-anchor="middle" font-size="16">BusyBox / wget</text>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#475569"/></marker></defs>
+<path d="M360 128 V184" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#arrow)"/><text x="375" y="160" font-size="16">whoami:8080</text>
+<rect x="190" y="190" width="340" height="98" rx="12" fill="#dbeafe" stroke="#326ce5" stroke-width="2"/>
+<text x="360" y="217" text-anchor="middle" font-size="20" font-weight="bold">Service: whoami</text><text x="360" y="243" text-anchor="middle" font-size="16">ClusterIP</text><text x="360" y="268" text-anchor="middle" font-size="16">port: 8080 → targetPort: 80</text>
+<rect x="35" y="357" width="650" height="220" rx="14" fill="#f5f3ff" stroke="#8b5cf6" stroke-dasharray="7 5" stroke-width="2"/>
+<text x="360" y="385" text-anchor="middle" font-size="16" font-weight="bold">Workloads beheerd door Deployment / ReplicaSet</text>
+<path d="M360 288 V322 H195 V408 M360 322 H525 V408" stroke="#475569" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<rect x="60" y="410" width="270" height="145" rx="12" fill="#ecfdf5" stroke="#0d9488" stroke-width="2"/><text x="195" y="438" text-anchor="middle" font-size="20" font-weight="bold">Pod 1</text><rect x="85" y="452" width="220" height="85" rx="8" fill="#ccfbf1" stroke="#0d9488"/><text x="195" y="484" text-anchor="middle" font-size="19" font-weight="bold">whoami</text><text x="195" y="510" text-anchor="middle" font-size="16">Port 80</text><rect x="390" y="410" width="270" height="145" rx="12" fill="#ecfdf5" stroke="#0d9488" stroke-width="2"/><text x="525" y="438" text-anchor="middle" font-size="20" font-weight="bold">Pod 2</text><rect x="415" y="452" width="220" height="85" rx="8" fill="#ccfbf1" stroke="#0d9488"/><text x="525" y="484" text-anchor="middle" font-size="19" font-weight="bold">whoami</text><text x="525" y="510" text-anchor="middle" font-size="16">Port 80</text>
+</svg>
