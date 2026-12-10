@@ -137,9 +137,173 @@ Gebruik deze commando's als naslagwerk, niet als verplichte uitvoeringsvolgorde.
 
 Meer hulp: [kubectl Quick Reference](https://kubernetes.io/docs/reference/kubectl/quick-reference/) en [Kubernetes-documentatie](https://kubernetes.io/docs/).
 
-## Praktijk B – Reliability & troubleshooting
+## Praktijk B – Reliability & troubleshooting (50 minuten)
 
-De vernieuwde opdracht voor dit onderdeel volgt afzonderlijk.
+In Praktijk A heb je een applicatie declaratief gedeployed en bereikbaar gemaakt binnen een Kubernetes-cluster. In deze opdracht onderzoek je hoe Kubernetes reageert op wijzigingen, uitval en configuratiefouten. Voorspel bij ieder experiment eerst het gedrag, observeer vervolgens de werkelijke toestand en verklaar het resultaat.
+
+### Challenge 5 – Recreate your environment (5 minuten)
+
+Start na de pauze een nieuwe sessie in de [Killercoda Kubernetes Playground](https://killercoda.com/playgrounds/scenario/kubernetes). Gebruik de bestanden `deployment.yaml` en `service.yaml` uit Praktijk A om je applicatie opnieuw te deployen in de standaardnamespace (`default`).
+
+**Controlepunten:**
+
+- [ ] De Deployment heeft twee beschikbare replicas.
+- [ ] Beide applicatie-Pods zijn Ready.
+- [ ] De applicatie is bereikbaar via de Service (gebruik de tijdelijke client-Pod uit Praktijk A).
+
+**Reflectievraag:** Welk voordeel biedt declaratieve configuratie wanneer je een applicatie opnieuw moet deployen in een andere omgeving?
+
+### Challenge 6 – Scale your application (5 minuten)
+
+Je applicatie wordt steeds populairder. Om meer verkeer te kunnen verwerken, wil je het aantal applicatie-instanties verhogen.
+
+Pas je Deployment-manifest aan zodat er vier replicas draaien. Voorspel vooraf welke resources zullen veranderen en pas vervolgens het manifest opnieuw toe.
+
+**Controlepunten:**
+
+- [ ] Er draaien vier applicatie-Pods.
+- [ ] De Deployment heeft vier beschikbare replicas.
+- [ ] De applicatie blijft bereikbaar via dezelfde Service.
+
+**Onderzoek:**
+
+- Zijn de oorspronkelijke Pods vervangen?
+- Is er een nieuwe ReplicaSet aangemaakt?
+- Moet je het Service-manifest aanpassen?
+- Hoe zijn de Pods verdeeld over de beschikbare nodes?
+
+### Challenge 7 – Break your application (5 minuten)
+
+In een productieomgeving kunnen applicatie-instanties onverwacht uitvallen. Simuleer dit door een applicatie-Pod te verwijderen.
+
+Noteer vooraf de namen en IP-adressen van de bestaande Pods en voorspel wat er zal gebeuren. Verwijder vervolgens één applicatie-Pod en observeer hoe Kubernetes reageert.
+
+**Controlepunten:**
+
+- [ ] Je hebt een applicatie-Pod verwijderd.
+- [ ] Kubernetes heeft een vervangende Pod aangemaakt.
+- [ ] Het gewenste aantal replicas is opnieuw bereikt.
+
+**Onderzoek:**
+
+- Heeft de vervangende Pod dezelfde naam en hetzelfde IP-adres?
+- Waarom maakt Kubernetes automatisch een nieuwe Pod aan?
+- Waarom hoef je het Service-manifest niet aan te passen?
+
+### Challenge 8 – Running is not Ready (15 minuten)
+
+Een draaiende container betekent niet automatisch dat een applicatie gezond is of verkeer kan verwerken. De whoami-applicatie beschikt over een `/health`-endpoint waarvan je de HTTP-statuscode kunt aanpassen.
+
+#### 8.1 Readiness probe
+
+Breid je Deployment-manifest uit met een HTTP-readinessprobe die iedere vijf seconden het `/health`-endpoint op poort 80 controleert. Gebruik de officiële documentatie om de benodigde velden te vinden.
+
+Pas het manifest toe en wacht tot de rollout voltooid is en alle vier Pods Ready zijn. Onderzoek vervolgens de actuele Pod-IP-adressen met `kubectl get pods -o wide`.
+
+Kies één applicatie-Pod en simuleer een tijdelijk gezondheidsprobleem door vanuit de Killercoda-terminal het volgende verzoek uit te voeren:
+
+```bash
+curl -X POST -d '503' http://<pod-ip>/health
+```
+
+Vervang `<pod-ip>` door het daadwerkelijke IP-adres van de gekozen Pod. Gebruik het Pod-IP en niet de Service, zodat je steeds dezelfde instantie aanspreekt.
+
+Observeer de status van de Pods en onderzoek de readinessstatus van de endpoints van de Service. Geef Kubernetes voldoende tijd voor meerdere mislukte probes.
+
+**Onderzoek:**
+
+- Draait de betreffende container nog?
+- Is de Pod nog Ready?
+- Is het aantal containerherstarts veranderd?
+- Ontvangt deze Pod nog regulier verkeer via de Service?
+
+Herstel de gezondheid van dezelfde applicatie-instantie:
+
+```bash
+curl -X POST -d '200' http://<pod-ip>/health
+```
+
+Controleer of de Pod opnieuw Ready wordt.
+
+> **Tip:** Als je de Pod-IP-adressen niet rechtstreeks vanuit de Killercoda-terminal kunt bereiken, gebruik dan een tijdelijke client-Pod zoals in Praktijk A. Vanuit BusyBox kun je een POST-verzoek versturen met `wget -O- --post-data='503' http://<pod-ip>/health` (en met `200` voor herstel). Een HTTP-foutresponse kan onderdeel zijn van het experiment.
+
+#### 8.2 Liveness probe
+
+Voeg nu ook een HTTP-livenessprobe toe aan je Deployment-manifest. Gebruik voor dit experiment hetzelfde health endpoint, dezelfde poort en een controle-interval van vijf seconden. Laat de readinessprobe staan.
+
+Pas het manifest opnieuw toe en wacht tot de rollout voltooid is en de nieuwe Pods Ready zijn. Noteer de namen en restart counts.
+
+Simuleer opnieuw een gezondheidsprobleem bij één Pod door het health endpoint HTTP 503 te laten retourneren. Gebruik hiervoor het actuele Pod-IP-adres.
+
+Observeer wat er gebeurt nadat de probe meerdere keren is mislukt (met de standaard failureThreshold van drie duurt dit enige tijd). Controleer ook de events van de betreffende Pod.
+
+**Onderzoek:**
+
+- Wordt de container opnieuw gestart?
+- Verandert het aantal containerherstarts?
+- Wordt er een nieuwe Pod aangemaakt?
+- Wat is het verschil met het experiment met alleen de readinessprobe?
+
+**Reflectievraag:** Waarom zou je in een productieapplicatie afzonderlijke health endpoints willen gebruiken voor liveness en readiness? Denk hierbij aan de endpoints `/health/live` en `/health/ready` van dotNOVI.
+
+**Documentatie:** [Configure Liveness, Readiness and Startup Probes](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/) en [whoami v1.11.0](https://github.com/traefik/whoami/tree/v1.11.0).
+
+### Challenge 9 – Find and fix the bug (15 minuten)
+
+Werk samen met een medestudent. Maak eerst een kopie van je werkende manifests en controleer of alle Pods weer Ready zijn.
+
+Introduceer één van de onderstaande configuratiefouten in een kopie van een manifest en geef dit bestand aan je medestudent. Gebruik daarbij diens werkende manifest als uitgangspunt, zodat namen en labels overeenkomen. Vertel niet welke fout je hebt geïntroduceerd.
+
+Mogelijke fouten:
+
+- Een ongeldige container-imageverwijzing.
+- Een Service-selector die niet overeenkomt met de labels van de Pods.
+- Een onjuiste targetpoort in de Service.
+- Een onjuist pad voor de readinessprobe (kies een pad dat daadwerkelijk een foutstatus retourneert; whoami kan onbekende paden met HTTP 200 beantwoorden).
+
+Je medestudent past het gewijzigde manifest toe en onderzoekt zelfstandig waarom de applicatie of deployment niet meer correct functioneert. Bij een mislukte rolling update kunnen oude Pods nog steeds verkeer afhandelen; controleer daarom ook de rolloutstatus en de gewenste versus beschikbare replicas.
+
+Gebruik statusinformatie, events, logs en configuratiedetails. Werk uitsluitend in je eigen playground.
+
+**Controlepunten:**
+
+- [ ] Je hebt het probleem waargenomen.
+- [ ] Je hebt met behulp van `kubectl` de oorzaak vastgesteld.
+- [ ] Je kunt verklaren waarom de configuratiefout tot het waargenomen gedrag leidt.
+- [ ] Je hebt de configuratie hersteld.
+- [ ] De applicatie functioneert opnieuw en de rollout is voltooid.
+
+### Bonus challenge – Rolling update
+
+Heb je tijd over? Onderzoek hoe je met Kubernetes een nieuwe applicatieversie kunt uitrollen.
+
+Zoek een andere beschikbare versietag van `traefik/whoami` die de gebruikte endpoints ondersteunt en wijzig de imageverwijzing in je Deployment-manifest. Pas het manifest toe en onderzoek de voortgang van de rollout.
+
+- Wat gebeurt er met de bestaande ReplicaSet?
+- Wordt er een nieuwe ReplicaSet aangemaakt?
+- Hoe worden de bestaande Pods vervangen?
+- Blijft de applicatie bereikbaar tijdens de update? Test dit met de client-Pod uit Praktijk A.
+
+**Documentatie:** [Kubernetes Deployments](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/)
+
+### Afronding (5 minuten)
+
+Bewaar je definitieve manifests buiten Killercoda en zorg dat je de waargenomen resultaten kunt toelichten tijdens de gezamenlijke bespreking. Rond eerst de verplichte challenges af; de bonusopdracht is optioneel.
+
+### Aanvullende command hints
+
+Gebruik naast de command hints uit Praktijk A de volgende commando's als naslagwerk.
+
+| Commando | Functie |
+|---|---|
+| `kubectl get pods -w` | Volg Pod-wijzigingen live (stop met Ctrl+C). |
+| `kubectl get pods -o wide` | Bekijk onder andere Pod-IP-adressen en nodes. |
+| `kubectl get endpointslices -l kubernetes.io/service-name=whoami -o yaml` | Inspecteer de endpoints van de Service en hun readinessstatus. |
+| `kubectl logs <name> --previous` | Bekijk logs van de vorige containerinstantie, indien aanwezig. |
+| `kubectl rollout status deployment/<name> --timeout=60s` | Volg een rollout met een begrensde wachttijd. |
+| `kubectl rollout history deployment/<name>` | Bekijk de deploymenthistorie. |
+| `kubectl explain deployment.spec.template.spec.containers.readinessProbe` | Raadpleeg de beschikbare readinessprobevelden. |
+| `kubectl explain deployment.spec.template.spec.containers.livenessProbe` | Raadpleeg de beschikbare livenessprobevelden. |
 
 ## Vrijwillige verdieping
 
